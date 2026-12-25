@@ -1,0 +1,746 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VK Music Saver</title>
+<link rel="icon" href="/favicon.ico">
+<style>
+  :root {
+    --bg: #06080c;
+    --text: #f1f4f9;
+    --muted: #9aa6b8;
+    --faint: #6c778a;
+    --lime: #d7ff63;
+    --lime-2: #c8f455;
+    --teal: #6ee7d8;
+    --violet: #8b7cff;
+    --coral: #ff8a65;
+    --display: 'Segoe UI Variable Display', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+    --sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+    --mono: 'Cascadia Mono', Consolas, 'Courier New', monospace;
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.07'/%3E%3C/svg%3E");
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body {
+    margin: 0; min-height: 100vh; position: relative; overflow-x: hidden;
+    color: var(--text); background: var(--bg);
+    font-family: var(--sans); font-size: 14px; line-height: 1.5;
+    -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+  }
+  body::before {
+    content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background:
+      radial-gradient(900px 640px at 6% -12%, rgba(114, 88, 255, .46), transparent 62%),
+      radial-gradient(820px 620px at 97% 0%, rgba(0, 196, 170, .25), transparent 62%),
+      radial-gradient(900px 720px at 66% 112%, rgba(255, 122, 69, .17), transparent 62%),
+      radial-gradient(640px 520px at 36% 56%, rgba(46, 110, 255, .12), transparent 70%);
+  }
+  body::after {
+    content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background-image: var(--grain); opacity: .55;
+  }
+  ::selection { background: var(--lime); color: #10140a; }
+  .hidden { display: none !important; }
+
+  /* ── glass primitives ─────────────────────────────────────── */
+  .glass {
+    background: linear-gradient(158deg, rgba(255,255,255,.075), rgba(255,255,255,.028));
+    border: 1px solid rgba(255,255,255,.10);
+    border-radius: 24px;
+    backdrop-filter: blur(26px) saturate(150%);
+    -webkit-backdrop-filter: blur(26px) saturate(150%);
+    box-shadow: 0 24px 70px rgba(0,0,0,.36), inset 0 1px 0 rgba(255,255,255,.10);
+  }
+
+  /* ── top bar ──────────────────────────────────────────────── */
+  .topbar {
+    position: sticky; top: 0; z-index: 30;
+    background: rgba(7, 9, 14, .56);
+    border-bottom: 1px solid rgba(255,255,255,.08);
+    backdrop-filter: blur(26px) saturate(150%);
+    -webkit-backdrop-filter: blur(26px) saturate(150%);
+  }
+  .topbar-in {
+    width: min(1160px, calc(100% - 48px)); margin: 0 auto; padding: 14px 0;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .mark {
+    width: 38px; height: 38px; flex: none; border-radius: 50%; position: relative;
+    background: conic-gradient(from 210deg, var(--lime), var(--teal), var(--violet), var(--coral), var(--lime));
+    box-shadow: 0 6px 22px rgba(139,124,255,.35);
+  }
+  .mark::before { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: #0a0d12; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+  .mark::after { content: ""; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 10px rgba(215,255,99,.85); }
+  .wordmark { font: 600 18px/1 var(--display); letter-spacing: -.2px; color: #f5f7fb; }
+  .tagline { margin-top: 5px; color: var(--faint); font: 600 9px/1 var(--sans); letter-spacing: 1.6px; text-transform: uppercase; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 999px;
+    border: 1px solid rgba(255,255,255,.10); background: rgba(255,255,255,.05);
+    font: 600 11px/1 var(--sans); letter-spacing: .2px; color: #b9c3d3;
+  }
+  .pill .dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: #e6c26a; box-shadow: 0 0 10px rgba(230,194,106,.6); }
+  .pill.ok { color: #d9ffe2; border-color: rgba(126,240,176,.28); background: rgba(126,240,176,.07); }
+  .pill.ok .dot { background: #7ef0b0; box-shadow: 0 0 10px rgba(126,240,176,.8); }
+  .pill.bad { color: #ffc1b3; border-color: rgba(255,122,92,.3); background: rgba(255,122,92,.07); }
+  .pill.bad .dot { background: #ff7a5c; }
+
+  /* ── page / workspace ─────────────────────────────────────── */
+  main { position: relative; z-index: 1; width: min(1160px, calc(100% - 48px)); margin: 0 auto; padding: 30px 0 28px; }
+  .workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; align-items: start; }
+  .workspace:has(#dlCard:not(.hidden)) { grid-template-columns: minmax(0, 1fr) 336px; }
+  #mainCard { padding: 26px 28px 16px; }
+
+  /* ── search ───────────────────────────────────────────────── */
+  .search-label {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
+    color: var(--lime); font: 600 10px/1.4 var(--sans); letter-spacing: 1.8px; text-transform: uppercase;
+  }
+  .search-label::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 8px var(--lime); }
+  .searchrow {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 6px 7px 6px 20px; border-radius: 18px;
+    background: rgba(3,6,11,.46); border: 1px solid rgba(255,255,255,.10);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.05);
+    transition: border-color .16s ease, box-shadow .16s ease;
+  }
+  .searchrow:focus-within { border-color: rgba(215,255,99,.55); box-shadow: 0 0 0 4px rgba(215,255,99,.07), inset 0 1px 0 rgba(255,255,255,.05); }
+  #q {
+    flex: 1; min-width: 0; height: 50px; padding: 0; background: transparent; border: 0; outline: none;
+    color: #f4f6fa; font: 500 clamp(19px, 2.5vw, 25px)/1.2 var(--display); letter-spacing: -.2px;
+  }
+  #q::placeholder { color: #657184; font-weight: 400; }
+  .searchbtn { height: 44px; padding: 0 24px; border-radius: 13px; flex: none; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    padding: 9px 14px; border-radius: 11px; border: 1px solid rgba(255,255,255,.13);
+    background: rgba(255,255,255,.05); color: #e8edf5; cursor: pointer;
+    font: 600 11.5px/1.2 var(--sans); letter-spacing: .1px; white-space: nowrap;
+    transition: background .15s ease, border-color .15s ease, color .15s ease, transform .1s ease, box-shadow .15s ease;
+  }
+  .btn:hover:not(:disabled) { background: rgba(255,255,255,.11); border-color: rgba(255,255,255,.22); color: #fff; }
+  .btn:active:not(:disabled) { transform: translateY(1px); }
+  .btn:disabled { opacity: .42; cursor: default; }
+  .btn.primary {
+    background: linear-gradient(180deg, #e3ff8a, #c8f455); border-color: transparent; color: #11150a;
+    box-shadow: 0 8px 24px rgba(200,244,85,.22), inset 0 1px 0 rgba(255,255,255,.5);
+  }
+  .btn.primary:hover:not(:disabled) { background: linear-gradient(180deg, #edffa8, #d3ff66); border-color: transparent; color: #0b0e06; box-shadow: 0 10px 28px rgba(200,244,85,.32); }
+  .btn.small { padding: 7px 12px; font-size: 10.5px; border-radius: 9px; }
+  .btn.big { padding: 12px 20px; font-size: 13px; border-radius: 13px; }
+  .btn.q { border-color: rgba(255,255,255,.08); color: var(--faint); background: transparent; }
+  .btn:focus-visible, .mode:focus-visible, #q:focus-visible, .txt:focus-visible, summary:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; }
+
+  .modes { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .mode {
+    appearance: none; background: transparent; border: 1px solid transparent; border-radius: 999px;
+    padding: 8px 14px; margin: 0; cursor: pointer; color: #9aa6b8;
+    font: 600 12px/1.2 var(--sans); letter-spacing: .1px;
+    transition: background .15s ease, color .15s ease;
+  }
+  .mode:hover { color: #f0f3f8; background: rgba(255,255,255,.06); }
+  .mode.active { color: #10140a; background: var(--lime); font-weight: 700; }
+  .hint { color: var(--faint); font: 400 11.5px/1.5 var(--sans); margin-left: auto; }
+
+  .notice { margin-top: 18px; padding: 12px 15px; border-radius: 14px; border: 1px solid rgba(255,196,120,.25); background: rgba(255,180,90,.09); color: #ffe0b3; font: 400 13px/1.55 var(--sans); }
+  .notice.err { border-color: rgba(255,122,92,.3); background: rgba(255,90,70,.09); color: #ffc1b3; }
+
+  .resulthead { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 24px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,.09); }
+  .rleft { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-width: 0; }
+  .rtitle { font: 600 clamp(21px, 2.3vw, 27px)/1.2 var(--display); letter-spacing: -.4px; color: #f6f8fb; }
+  .results { max-height: 600px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.18) transparent; padding-right: 2px; margin-top: 2px; }
+  .results::-webkit-scrollbar { width: 8px; }
+  .results::-webkit-scrollbar-thumb { background: rgba(255,255,255,.14); border-radius: 8px; }
+
+  .track {
+    display: grid; grid-template-columns: 34px minmax(0, 1fr) 46px 106px; align-items: center; gap: 14px;
+    padding: 11px 12px; border-radius: 14px; border-bottom: 1px solid rgba(255,255,255,.055);
+    transition: background .14s ease;
+  }
+  .track:hover { background: rgba(255,255,255,.05); }
+  .track .num { font: 500 11px/1 var(--mono); color: #5f6b7e; letter-spacing: .3px; transition: color .14s ease; }
+  .track:hover .num { color: var(--lime); }
+  .track .tt { font: 600 16.5px/1.3 var(--display); letter-spacing: -.15px; color: #f2f5f9; overflow-wrap: anywhere; }
+  .track .ta { margin-top: 2px; font: 400 12.5px/1.35 var(--sans); color: #8e9aad; overflow-wrap: anywhere; }
+  .track .dur { font: 400 12px/1 var(--mono); color: #7c879a; text-align: right; letter-spacing: .2px; }
+  .track .btn { min-width: 96px; border-color: rgba(215,255,99,.32); color: #e4ffa0; background: rgba(215,255,99,.06); }
+  .track .btn:hover:not(:disabled) { background: var(--lime); border-color: var(--lime); color: #10140a; }
+  .track .btn.q { border-color: rgba(255,255,255,.1); color: var(--faint); background: transparent; }
+
+  /* ── downloads ────────────────────────────────────────────── */
+  .dlcard {
+    position: sticky; top: 92px; padding: 22px 22px 20px;
+    background: linear-gradient(165deg, rgba(32,40,52,.78), rgba(12,16,23,.72));
+    border-color: rgba(215,255,99,.20);
+  }
+  .dlhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+  .dlhead h3 { margin: 0; display: flex; align-items: center; gap: 8px; color: var(--lime); font: 700 10px/1 var(--sans); letter-spacing: 1.9px; text-transform: uppercase; }
+  .dlhead h3::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 8px var(--lime); }
+  .dlcount { font: 500 11px/1 var(--mono); color: #8e9aad; letter-spacing: .4px; }
+  .dlcur { margin: 0 0 14px; min-height: 26px; color: #f5f7fa; font: 600 20px/1.25 var(--display); letter-spacing: -.3px; overflow-wrap: anywhere; }
+  .progress { height: 4px; border-radius: 99px; background: rgba(255,255,255,.09); overflow: hidden; margin-bottom: 14px; }
+  .progress > i { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, var(--lime), var(--teal)); transition: width .35s ease; box-shadow: 0 0 12px rgba(215,255,99,.5); }
+  .dlresults { display: flex; flex-direction: column; max-height: 260px; overflow-y: auto; margin-bottom: 14px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.18) transparent; }
+  .dlrow { display: flex; align-items: baseline; gap: 9px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.06); font: 400 12.5px/1.45 var(--sans); overflow-wrap: anywhere; }
+  .dlrow:last-child { border-bottom: 0; }
+  .dlrow .ic { flex: none; width: 12px; color: var(--lime); font: 11px/1.3 var(--mono); }
+  .dlrow .nm { flex: 1; color: #e9eef5; }
+  .dlrow .st { flex: none; color: #778396; font: 500 9.5px/1.4 var(--mono); letter-spacing: .5px; text-transform: uppercase; }
+  .dlrow.done .ic { color: #8ff0b8; }
+  .dlrow.exists .ic { color: #f0d47a; }
+  .dlrow.err .ic { color: #ff8a76; }
+  .dlrow.err .nm { color: #ffc4b8; }
+  .dlrow .errtxt { display: block; margin-top: 3px; color: #ff9f8c; font-size: 11px; }
+  .dlfoot { display: flex; flex-direction: column; gap: 12px; }
+  .dlfoot .path { color: #778396; font: 400 10px/1.55 var(--mono); overflow-wrap: anywhere; }
+  .dlfoot .pathlabel { display: block; margin-bottom: 4px; color: #5f6b7e; font: 600 8.5px/1 var(--sans); letter-spacing: 1.4px; text-transform: uppercase; }
+  .dlactions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .dlcard .btn { border-color: rgba(255,255,255,.14); background: rgba(255,255,255,.05); }
+  .dlcard .btn:hover:not(:disabled) { background: rgba(255,255,255,.13); }
+
+  /* ── auth / friend login ──────────────────────────────────── */
+  .auth { max-width: 720px; margin: 12px auto 0; padding: 38px 40px 34px; }
+  .kicker { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; color: var(--lime); font: 600 10px/1 var(--sans); letter-spacing: 1.9px; text-transform: uppercase; }
+  .kicker .kdot { width: 6px; height: 6px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 10px var(--lime); }
+  .auth h2 { margin: 0 0 16px; font: 600 clamp(34px, 5vw, 50px)/1.04 var(--display); letter-spacing: -1.4px; color: #f6f8fb; }
+  .auth p { max-width: 590px; margin: 0 0 14px; color: #a9b4c4; font: 400 14px/1.65 var(--sans); }
+  .auth b { color: #f2f5f9; font-weight: 600; }
+  .auth code { font: 12px var(--mono); color: #dfe6ef; background: rgba(255,255,255,.07); padding: 2px 5px; border-radius: 5px; }
+  .auth-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 20px 0 4px; }
+  .auth-status { display: flex; align-items: center; gap: 6px; min-height: 20px; margin-top: 10px; font: 400 12.5px/1.5 var(--sans); color: #b9c3d3; }
+  .auth-status.ok { color: #a6f5c2; }
+  .auth-status.err { color: #ffb3a6; }
+  .auth-status.warn { color: #ffe0b3; }
+  .steps { margin: 18px 0; padding-left: 20px; color: #a9b4c4; font: 400 13px/1.8 var(--sans); }
+  .steps li::marker { color: var(--lime); font: 600 12px var(--mono); }
+  .manual { margin: 6px 0 4px; border: 1px solid rgba(255,255,255,.08); border-radius: 14px; background: rgba(255,255,255,.03); padding: 11px 14px; }
+  .manual summary { cursor: pointer; color: #b9c3d3; font: 600 12px/1.5 var(--sans); list-style: none; }
+  .manual summary::-webkit-details-marker { display: none; }
+  .manual summary::before { content: "＋ "; color: var(--lime); }
+  .manual[open] summary::before { content: "− "; }
+  .manual-note { margin: 10px 0 8px !important; color: #8e9aad !important; font: 400 12px/1.6 var(--sans) !important; }
+  .auth-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .txt { flex: 1; min-width: 220px; height: 40px; border-radius: 11px; border: 1px solid rgba(255,255,255,.12); background: rgba(3,6,11,.45); color: #f2f5f9; padding: 0 12px; font: 400 12px var(--mono); outline: none; }
+  .txt::placeholder { color: #5f6b7e; }
+  .txt:focus { border-color: rgba(215,255,99,.5); }
+  .auth-note { margin-top: 16px !important; color: #6c778a !important; font: 400 11.5px/1.6 var(--sans) !important; }
+
+  /* ── footer / toast ───────────────────────────────────────── */
+  footer { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 34px; padding-top: 15px; border-top: 1px solid rgba(255,255,255,.07); color: #6c778a; font: 400 10.5px/1.65 var(--sans); letter-spacing: .1px; }
+  footer > span:last-child { text-align: right; color: #525d6c; font-family: var(--mono); }
+  .linkbtn { background: none; border: 0; padding: 0; color: inherit; font: inherit; letter-spacing: inherit; text-transform: none; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .linkbtn:hover:not(:disabled) { color: var(--lime); }
+  .linkbtn:disabled { opacity: .5; cursor: default; }
+
+  #toast {
+    position: fixed; left: 50%; bottom: 26px; z-index: 40; max-width: min(560px, 90vw);
+    transform: translate(-50%, 14px); opacity: 0; pointer-events: none;
+    padding: 11px 16px; border-radius: 14px; background: rgba(22,28,38,.92);
+    border: 1px solid rgba(255,255,255,.12); color: #f2f5f9;
+    font: 400 13px/1.45 var(--sans); box-shadow: 0 14px 44px rgba(0,0,0,.45);
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    transition: opacity .22s ease, transform .22s ease;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  .spinner { display: inline-block; width: 11px; height: 11px; margin-right: 6px; vertical-align: -1px; border: 1.5px solid rgba(255,255,255,.22); border-top-color: var(--lime); border-radius: 50%; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @media (max-width: 960px) {
+    .workspace:has(#dlCard:not(.hidden)) { grid-template-columns: minmax(0, 1fr); }
+    .dlcard { position: static; }
+    main { padding-top: 24px; }
+  }
+  @media (max-width: 620px) {
+    .topbar-in, main { width: calc(100% - 28px); }
+    .topbar-in { padding: 12px 0; }
+    .tagline { letter-spacing: 1.2px; }
+    #mainCard { padding: 18px 16px 10px; }
+    #q { flex: 1 0 100%; height: 42px; font-size: 20px; }
+    .searchrow { padding: 10px 12px; gap: 8px; }
+    .searchbtn { height: 42px; flex: 1; }
+    .hint { margin-left: 0; flex-basis: 100%; }
+    .resulthead { margin-top: 18px; }
+    .track { grid-template-columns: 24px minmax(0, 1fr) auto; gap: 10px; padding: 10px 8px; }
+    .track .dur { display: none; }
+    .track .tt { font-size: 15.5px; }
+    .track .btn { min-width: 0; padding: 8px 10px; }
+    .auth { padding: 26px 20px 22px; }
+    footer { margin-top: 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="brand">
+      <span class="mark" aria-hidden="true"></span>
+      <div>
+        <div class="wordmark">VK Music Saver</div>
+        <div class="tagline">Личный архив · музыка из vk.com</div>
+      </div>
+    </div>
+    <div id="connPill" class="pill"><span class="dot"></span><span id="connText">проверка…</span></div>
+  </div>
+</header>
+
+<main>
+  <section id="authCard" class="auth glass hidden">
+    <div class="kicker"><span class="kdot"></span> Доступ · vk.com</div>
+    <h2>Войди в VK —<br>и музыка твоя.</h2>
+    <p>Сервис работает через твою сессию <b>vk.com</b>. Нажми кнопку — откроется окно входа VK. Войди в свой аккаунт (пароль, код или QR от VK), и окно закроется само.</p>
+    <div class="auth-actions">
+      <button id="webLoginBtn" class="btn primary big">Войти через VK</button>
+      <button id="recheckBtn" class="btn">Проверить снова</button>
+    </div>
+    <div id="webLoginStatus" class="auth-status"></div>
+    <div id="needSession">
+      <ol class="steps">
+        <li>Нажми <b>«Войти через VK»</b> — откроется Edge или Chrome с настоящей страницей входа VK.</li>
+        <li>Войди в аккаунт. Пароль вводится только на сайте VK — приложение его не видит и не сохраняет.</li>
+        <li>После входа окно закроется, а библиотека появится здесь сама.</li>
+      </ol>
+      <details class="manual">
+        <summary>Окно не открывается или другой браузер? Вставить Cookie вручную</summary>
+        <p class="manual-note">Нужны cookies <code>p</code> и <code>remixsid</code> из запроса к <code>login.vk.ru</code> (web_token). Их можно скопировать из DevTools → Network → заголовок <code>Cookie</code> и вставить сюда строкой <code>p=…; remixsid=…</code>.</p>
+        <div class="auth-row">
+          <input id="cookieInput" class="txt" type="text" placeholder="p=…; remixsid=…" spellcheck="false" autocomplete="off">
+          <button id="cookieBtn" class="btn">Подключить</button>
+        </div>
+        <div id="cookieStatus" class="auth-status"></div>
+      </details>
+      <p class="auth-note">Сессия хранится только на этом компьютере в <code>%LOCALAPPDATA%\VKMusicSaver</code>. Пароль не сохраняется.</p>
+    </div>
+  </section>
+
+  <div class="workspace">
+    <section id="mainCard" class="hidden">
+      <div class="search-label">Поиск по каталогу VK</div>
+      <div class="searchrow">
+        <input id="q" type="text" autocomplete="off" spellcheck="false" aria-label="Поиск по каталогу VK" placeholder="Трек, исполнитель или ссылка…">
+        <button id="searchBtn" class="btn primary searchbtn">Найти</button>
+      </div>
+      <div class="modes">
+        <button id="likedBtn" class="mode">Мне нравится</button>
+        <button id="plBtn" class="mode">Плейлисты</button>
+        <button id="recentBtn" class="mode">Недавние</button>
+        <span class="hint">или вставь ссылку на трек / плейлист</span>
+      </div>
+      <div id="notice" class="notice hidden"></div>
+      <div id="resultHead" class="resulthead hidden">
+        <div class="rleft">
+          <button id="backBtn" class="btn small hidden">← Плейлисты</button>
+          <div id="resultTitle" class="rtitle"></div>
+        </div>
+        <button id="dlAll" class="btn small">Скачать всё</button>
+      </div>
+      <div id="results" class="results"></div>
+    </section>
+
+    <section id="dlCard" class="dlcard hidden" aria-label="Загрузки">
+      <div class="dlhead"><h3>Загрузки</h3><span id="dlCount" class="dlcount"></span></div>
+      <p id="dlCurrent" class="dlcur"></p>
+      <div class="progress"><i id="dlBar"></i></div>
+      <div id="dlResults" class="dlresults"></div>
+      <div class="dlfoot">
+        <span class="path"><span class="pathlabel">Папка</span><span id="dlFolder"></span></span>
+        <span class="dlactions">
+          <button id="openBtn" class="btn ghost small">Открыть папку</button>
+          <button id="quitBtn" class="btn ghost small">Выключить</button>
+        </span>
+      </div>
+    </section>
+  </div>
+
+  <footer>
+    <span>Только для личного использования. Скачанное не публикуй и не раздавай.<br>Неофициальный клиент — VK может менять API.</span>
+    <span><span id="verLine">VK Music Saver</span><br>127.0.0.1:8765 · <button id="updBtn" class="linkbtn" type="button">проверить обновления</button></span>
+  </footer>
+</main>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const ui = {
+    connPill: $('connPill'), connText: $('connText'), authCard: $('authCard'), mainCard: $('mainCard'),
+    recheckBtn: $('recheckBtn'), q: $('q'), searchBtn: $('searchBtn'), likedBtn: $('likedBtn'), plBtn: $('plBtn'), recentBtn: $('recentBtn'), backBtn: $('backBtn'),
+    verLine: $('verLine'), updBtn: $('updBtn'),
+    webLoginBtn: $('webLoginBtn'), webLoginStatus: $('webLoginStatus'), cookieBtn: $('cookieBtn'), cookieInput: $('cookieInput'), cookieStatus: $('cookieStatus'),
+    notice: $('notice'), resultHead: $('resultHead'), resultTitle: $('resultTitle'), dlAll: $('dlAll'), results: $('results'),
+    dlCard: $('dlCard'), dlCount: $('dlCount'), dlCurrent: $('dlCurrent'), dlBar: $('dlBar'), dlResults: $('dlResults'),
+    dlFolder: $('dlFolder'), openBtn: $('openBtn'), quitBtn: $('quitBtn'), toast: $('toast')
+  };
+  let state = { authorized: null, downloadDir: '', downloads: null, webLoginPoll: null };
+  let tracks = [];
+  let playlists = [];
+  let pending = new Set();
+  let sawBusy = false;
+  let shownVersion = null;
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  function fmtDur(sec) {
+    sec = Math.max(0, Math.floor(Number(sec) || 0));
+    const m = Math.floor(sec / 60), s = sec % 60;
+    return m + ':' + String(s).padStart(2, '0');
+  }
+  function plural(n) {
+    n = Math.abs(Number(n) || 0) % 100;
+    const d = n % 10;
+    if (d === 1 && n !== 11) return '';
+    if (d >= 2 && d <= 4 && (n < 10 || n >= 20)) return 'а';
+    return 'ов';
+  }
+  let toastTimer = null;
+  function toast(msg) {
+    ui.toast.textContent = msg;
+    ui.toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => ui.toast.classList.remove('show'), 3800);
+  }
+  async function api(path, body) {
+    const opts = { headers: { 'Content-Type': 'application/json' }, cache: 'no-store' };
+    if (body !== undefined) { opts.method = 'POST'; opts.body = JSON.stringify(body); }
+    const r = await fetch(path, opts);
+    let data = null;
+    try { data = await r.json(); } catch (e) { /* ignore */ }
+    if (!r.ok) {
+      if (r.status === 401) { setAuthorized(false); }
+      const err = (data && data.error) || ('HTTP ' + r.status);
+      throw new Error(err);
+    }
+    return data || {};
+  }
+
+  function setAuthorized(ok) {
+    if (state.authorized === ok) return;
+    state.authorized = ok;
+    ui.authCard.classList.toggle('hidden', ok);
+    ui.mainCard.classList.toggle('hidden', !ok);
+    ui.connPill.classList.toggle('ok', ok);
+    ui.connPill.classList.toggle('bad', ok === false);
+    ui.connText.textContent = ok ? 'VK подключён' : 'нужен вход';
+    if (!ok) {
+      ui.dlCard.classList.add('hidden');
+    } else {
+      stopWebLogin();
+      setAuthStatus(ui.webLoginStatus, '');
+      setTimeout(() => ui.q && ui.q.focus(), 80);
+    }
+  }
+
+  function setMode(mode) {
+    const isLiked = mode === 'liked' || mode === 'my';
+    const isPl = mode === 'playlists' || mode === 'playlist';
+    const isRecent = mode === 'recent';
+    ui.likedBtn.classList.toggle('active', isLiked);
+    ui.plBtn.classList.toggle('active', isPl);
+    ui.recentBtn.classList.toggle('active', isRecent);
+  }
+
+  function renderNotice(text, isErr) {
+    if (!text) { ui.notice.classList.add('hidden'); ui.notice.textContent = ''; return; }
+    ui.notice.textContent = text;
+    ui.notice.classList.toggle('err', !!isErr);
+    ui.notice.classList.remove('hidden');
+  }
+
+  function renderTracks(data) {
+    if (data.kind === 'playlists') {
+      tracks = [];
+      playlists = data.playlists || [];
+      renderNotice('');
+      ui.dlAll.style.display = 'none';
+      ui.backBtn.classList.add('hidden');
+      if (!playlists.length) {
+        ui.resultHead.classList.add('hidden');
+        ui.results.innerHTML = '';
+        renderNotice('Плейлистов пока нет.', false);
+        return;
+      }
+      ui.resultHead.classList.remove('hidden');
+      ui.resultTitle.textContent = 'Плейлисты · ' + playlists.length;
+      ui.results.innerHTML = playlists.map((p, i) =>
+        '<div class="track">' +
+          '<div class="num">' + String(i + 1).padStart(2, '0') + '</div>' +
+          '<div><div class="tt">' + esc(p.title || 'Плейлист') + '</div><div class="ta">' + p.count + ' трек' + plural(p.count) + '</div></div>' +
+          '<div class="dur"></div>' +
+          '<button class="btn small" data-open="' + i + '">Открыть</button>' +
+        '</div>'
+      ).join('');
+      return;
+    }
+    playlists = [];
+    tracks = data.tracks || [];
+    if (!tracks.length) {
+      ui.resultHead.classList.add('hidden');
+      ui.results.innerHTML = '';
+      renderNotice(data.notice || 'Ничего не найдено. Попробуй другой запрос или ссылку.', false);
+      return;
+    }
+    renderNotice('');
+    ui.resultHead.classList.remove('hidden');
+    const n = tracks.length;
+    const count = n + ' трек' + plural(n);
+    let label = '';
+    if (data.kind === 'search') label = 'Поиск · ' + count;
+    else if (data.kind === 'liked' || data.kind === 'my') label = 'Мне нравится · ' + count;
+    else if (data.kind === 'recent') label = 'Недавние · ' + count;
+    else if (data.kind === 'playlist') label = (data.title || 'Плейлист') + ' · ' + count;
+    else if (data.kind === 'track') label = 'Трек по ссылке';
+    else label = 'Найдено · ' + count;
+    ui.resultTitle.textContent = label;
+    ui.backBtn.classList.toggle('hidden', data.kind !== 'playlist');
+    ui.dlAll.style.display = n > 1 ? '' : 'none';
+    ui.results.innerHTML = tracks.map((t, i) => {
+      const isPending = pending.has(t.id);
+      const num = String(i + 1).padStart(2, '0');
+      return '<div class="track">' +
+        '<div class="num">' + num + '</div>' +
+        '<div><div class="tt">' + esc(t.title || 'Без названия') + '</div><div class="ta">' + esc(t.artist || 'Неизвестный исполнитель') + '</div></div>' +
+        '<div class="dur">' + fmtDur(t.duration) + '</div>' +
+        '<button class="btn small' + (isPending ? ' q' : '') + '" data-id="' + esc(t.id) + '"' + (isPending ? ' disabled' : '') + '>' + (isPending ? 'в очереди…' : 'Скачать') + '</button>' +
+        '</div>';
+    }).join('');
+  }
+
+  async function openPlaylist(p) {
+    setMode('playlist');
+    renderNotice('');
+    ui.searchBtn.disabled = true;
+    try {
+      const data = await api('/api/search', {
+        mode: 'playlist', owner_id: p.owner_id, playlist_id: p.id, access_key: p.access_key, title: p.title
+      });
+      renderTracks(data);
+      ui.results.scrollTop = 0;
+    } catch (e) {
+      renderNotice('Не получилось открыть плейлист: ' + e.message, true);
+    } finally {
+      ui.searchBtn.disabled = false;
+    }
+  }
+
+  async function doSearch(mode, query) {
+    if (mode === 'auto' && !query) return;
+    setMode(mode);
+    renderNotice('');
+    ui.searchBtn.disabled = true;
+    const prev = ui.searchBtn.textContent;
+    ui.searchBtn.textContent = 'Ищу…';
+    try {
+      const payload = mode === 'auto' ? { query: query } : { mode: mode };
+      const data = await api('/api/search', payload);
+      renderTracks(data);
+      ui.results.scrollTop = 0;
+    } catch (e) {
+      renderNotice('Не получилось: ' + e.message, true);
+    } finally {
+      ui.searchBtn.disabled = false;
+      ui.searchBtn.textContent = prev;
+    }
+  }
+
+  async function enqueue(ids) {
+    if (!ids.length) return;
+    try {
+      await api('/api/download', { ids: ids });
+      ids.forEach((id) => pending.add(id));
+      document.querySelectorAll('#results .btn[data-id]').forEach((b) => {
+        if (ids.includes(b.dataset.id)) { b.disabled = true; b.classList.add('q'); b.textContent = 'в очереди…'; }
+      });
+      sawBusy = true;
+      await refresh();
+    } catch (e) {
+      toast('Ошибка: ' + e.message);
+    }
+  }
+
+  function renderDownloads(d) {
+    if (!d || (!d.busy && !(d.results && d.results.length))) {
+      ui.dlCard.classList.add('hidden');
+      return;
+    }
+    ui.dlCard.classList.remove('hidden');
+    const total = Math.max(1, d.total || 0);
+    const pct = Math.min(100, Math.round(((d.done || 0) / total) * 100));
+    ui.dlBar.style.width = pct + '%';
+    ui.dlCount.textContent = (d.done || 0) + ' / ' + (d.total || 0);
+    ui.dlCurrent.textContent = d.busy ? ('Скачиваю: ' + (d.current || '…')) : 'Готово.';
+    const rows = (d.results || []).map((r) => {
+      const name = [r.artist, r.title].filter(Boolean).join(' — ') || r.file || 'трек';
+      if (r.status === 'done') {
+        return '<div class="dlrow done"><span class="ic">✓</span><span class="nm">' + esc(name) + '</span><span class="st">скачано</span></div>';
+      }
+      if (r.status === 'exists') {
+        return '<div class="dlrow exists"><span class="ic">≡</span><span class="nm">' + esc(name) + '</span><span class="st">уже есть</span></div>';
+      }
+      return '<div class="dlrow err"><span class="ic">!</span><span class="nm">' + esc(name) + '<span class="errtxt">' + esc(r.error || 'ошибка') + '</span></span></div>';
+    }).join('');
+    ui.dlResults.innerHTML = rows;
+    ui.dlFolder.textContent = state.downloadDir || '';
+  }
+
+  async function refresh() {
+    try {
+      const data = await api('/api/state');
+      state.downloadDir = data.downloadDir || state.downloadDir;
+      if (data.version) {
+        const v = String(data.version);
+        if (ui.verLine) ui.verLine.textContent = 'VK Music Saver · v' + v;
+        if (shownVersion && shownVersion !== v) toast('Приложение обновлено до версии ' + v + '.');
+        shownVersion = v;
+      }
+      const ok = !!data.authorized;
+      setAuthorized(ok);
+      state.downloads = data.downloads;
+      if (ok) renderDownloads(data.downloads);
+      if (data.downloads && !data.downloads.busy && sawBusy) {
+        sawBusy = false;
+        pending.clear();
+        document.querySelectorAll('#results .btn[data-id]').forEach((b) => {
+          b.disabled = false; b.classList.remove('q'); b.textContent = 'Скачать';
+        });
+        const res = data.downloads.results || [];
+        const okCount = res.filter((r) => r.status === 'done' || r.status === 'exists').length;
+        const err = res.filter((r) => r.status === 'error').length;
+        if (err) toast('Готово: ' + okCount + ' ок, ошибок: ' + err + '. Подробности в блоке «Загрузки».');
+        else if (okCount) toast('Готово: ' + okCount + ' трек' + plural(okCount) + '. Файлы в папке «VK Saver».');
+      }
+      if (data.downloads && data.downloads.busy) sawBusy = true;
+    } catch (e) { /* server may be stopping */ }
+  }
+
+  // ── friend-friendly login (Playwright browser window / manual cookies) ──
+  function stopWebLogin() {
+    if (state.webLoginPoll) { clearInterval(state.webLoginPoll); state.webLoginPoll = null; }
+  }
+  function setAuthStatus(el, text, cls, spin) {
+    if (!el) return;
+    el.className = 'auth-status' + (cls ? ' ' + cls : '');
+    el.innerHTML = (spin ? '<span class="spinner"></span>' : '') + esc(text);
+  }
+  async function pollWebLogin() {
+    let r;
+    try { r = await api('/api/web/login/status'); } catch (e) { return; }
+    if (r.authorized || r.stage === 'success') {
+      stopWebLogin();
+      ui.webLoginBtn.disabled = false;
+      setAuthStatus(ui.webLoginStatus, 'Готово — VK подключён!', 'ok');
+      await refresh();
+      return;
+    }
+    if (r.stage === 'error') {
+      stopWebLogin();
+      ui.webLoginBtn.disabled = false;
+      setAuthStatus(ui.webLoginStatus, r.error || 'Не получилось войти.', 'err');
+      return;
+    }
+    if (r.stage === 'opening') setAuthStatus(ui.webLoginStatus, 'Открываю окно входа VK…', '', true);
+    else if (r.stage === 'waiting') setAuthStatus(ui.webLoginStatus, 'Окно VK открыто — войди в аккаунт. Жду…', 'warn', true);
+    else if (r.stage === 'saving') setAuthStatus(ui.webLoginStatus, 'Вхожу — сохраняю сессию…', '', true);
+  }
+  ui.webLoginBtn.addEventListener('click', async () => {
+    ui.webLoginBtn.disabled = true;
+    setAuthStatus(ui.webLoginStatus, 'Открываю окно входа VK…', '', true);
+    try {
+      const r = await api('/api/web/login/start', {});
+      if (r.authorized || r.stage === 'success') { ui.webLoginBtn.disabled = false; await refresh(); return; }
+      stopWebLogin();
+      state.webLoginPoll = setInterval(pollWebLogin, 1500);
+      setTimeout(pollWebLogin, 700);
+    } catch (e) {
+      ui.webLoginBtn.disabled = false;
+      setAuthStatus(ui.webLoginStatus, e.message || 'Ошибка', 'err');
+    }
+  });
+  ui.cookieBtn.addEventListener('click', async () => {
+    const v = ui.cookieInput.value.trim();
+    if (!v) { setAuthStatus(ui.cookieStatus, 'Вставь заголовок Cookie.', 'err'); return; }
+    ui.cookieBtn.disabled = true;
+    setAuthStatus(ui.cookieStatus, 'Проверяю cookies…', '', true);
+    try {
+      const r = await api('/api/web/cookie', { cookie: v });
+      if (r.ok) {
+        setAuthStatus(ui.cookieStatus, 'Готово — VK подключён!', 'ok');
+        ui.cookieInput.value = '';
+        await refresh();
+      } else {
+        setAuthStatus(ui.cookieStatus, r.error || 'Не получилось', 'err');
+      }
+    } catch (e) {
+      setAuthStatus(ui.cookieStatus, e.message || 'Ошибка', 'err');
+    } finally {
+      ui.cookieBtn.disabled = false;
+    }
+  });
+
+  ui.updBtn.addEventListener('click', async () => {
+    ui.updBtn.disabled = true;
+    toast('Проверяю обновления…');
+    try {
+      const r = await api('/api/update/apply', {});
+      if (r.up_to_date) toast('У тебя последняя версия — v' + (r.version || ''));
+      else if (r.ok) toast('Обновление ' + (r.updated || '') + ' устанавливается — страница перезапустится…');
+      else toast(r.error || 'Не получилось обновить');
+    } catch (e) {
+      toast('Обновление: ' + e.message);
+    } finally {
+      setTimeout(() => { ui.updBtn.disabled = false; }, 3000);
+    }
+  });
+
+  // events
+  ui.searchBtn.addEventListener('click', () => doSearch('auto', ui.q.value.trim()));
+  ui.q.addEventListener('keydown', (e) => { if (e.key === 'Enter') doSearch('auto', ui.q.value.trim()); });
+  ui.likedBtn.addEventListener('click', () => doSearch('liked'));
+  ui.plBtn.addEventListener('click', () => doSearch('playlists'));
+  ui.recentBtn.addEventListener('click', () => doSearch('recent'));
+  ui.backBtn.addEventListener('click', () => doSearch('playlists'));
+  ui.results.addEventListener('click', (e) => {
+    const openBtn = e.target.closest('button[data-open]');
+    if (openBtn) {
+      const p = playlists[Number(openBtn.dataset.open)];
+      if (p) openPlaylist(p);
+      return;
+    }
+    const btn = e.target.closest('button[data-id]');
+    if (btn && !btn.disabled) enqueue([btn.dataset.id]);
+  });
+  ui.dlAll.addEventListener('click', () => enqueue(tracks.map((t) => t.id)));
+  ui.openBtn.addEventListener('click', async () => {
+    try { await api('/api/open', {}); } catch (e) { toast('Не получилось открыть папку: ' + e.message); }
+  });
+  ui.quitBtn.addEventListener('click', async () => {
+    try {
+      await api('/api/quit', {});
+      ui.dlCard.classList.add('hidden');
+      ui.connText.textContent = 'выключено';
+      ui.connPill.classList.remove('ok');
+      ui.connPill.classList.add('bad');
+      toast('VK Music Saver остановлен. Вкладку можно закрыть.');
+    } catch (e) { toast('Не получилось выключить: ' + e.message); }
+  });
+  ui.recheckBtn.addEventListener('click', async () => {
+    await refresh();
+    if (!state.authorized) toast('Сессия vk.com пока не найдена. Нажми «Войти через VK».');
+  });
+
+  // boot
+  setInterval(refresh, 1000);
+  refresh();
+})();
+</script>
+</body>
+</html>
