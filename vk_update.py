@@ -30,7 +30,11 @@ _API_BASE = f"https://api.github.com/repos/{REPO_OWNER}/{REPO_NAME}/contents/"
 _USE_API = not os.environ.get("VKSAVER_UPDATE_URL")
 
 # only these files are ever replaced by an update (runtime/deps are not)
-UPDATE_FILES = ("app.py", "vk_web.py", "vk_login.py", "vk_update.py", "ui.html", "assets/icon.ico")
+UPDATE_FILES = (
+    "app.py", "vk_web.py", "vk_login.py", "vk_update.py", "ui.html", "assets/icon.ico",
+    "assets/fonts/onest-cyrillic.woff2", "assets/fonts/onest-latin.woff2",
+    "assets/fonts/jbmono-cyrillic.woff2", "assets/fonts/jbmono-latin.woff2",
+)
 
 _UA = {"User-Agent": "VKMusicSaver-Updater/1.0", "Cache-Control": "no-cache", "Pragma": "no-cache"}
 

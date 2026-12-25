@@ -7,6 +7,7 @@ Run:  .venv\\Scripts\\pythonw.exe app.py      (hidden window + opens the browser
 """
 from __future__ import annotations
 
+import json
 import logging
 import os
 import queue
@@ -16,6 +17,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import urllib.parse
 import time
@@ -32,7 +34,7 @@ if sys.stdout is None or sys.stderr is None:
     if sys.stderr is None:
         sys.stderr = _log
 
-from flask import Flask, Response, jsonify, request, send_file  # noqa: E402
+from flask import Flask, Response, jsonify, request, send_file, send_from_directory  # noqa: E402
 import vk_login  # noqa: E402
 import vk_update  # noqa: E402
 import vk_web  # noqa: E402
@@ -54,6 +56,110 @@ MAX_TRACKS = 5000
 
 app = Flask(__name__)
 app.logger.setLevel(logging.INFO)
+
+
+# ----------------------------------------------------------------------------
+# Settings: where to save music (persisted in %LOCALAPPDATA%\VKMusicSaver\settings.json)
+# ----------------------------------------------------------------------------
+SETTINGS_FILE = vk_web.DATA_DIR / "settings.json"
+DEFAULT_DOWNLOAD_DIR = DOWNLOAD_DIR
+
+
+def _read_settings() -> dict:
+    try:
+        return json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def _write_settings(data: dict) -> None:
+    try:
+        SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
+        SETTINGS_FILE.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    except Exception:
+        app.logger.exception("settings write failed")
+
+
+def _load_download_dir() -> Path:
+    raw = str(_read_settings().get("download_dir") or "").strip()
+    if raw:
+        try:
+            p = Path(os.path.expandvars(os.path.expanduser(raw)))
+            if p.is_absolute():
+                p.mkdir(parents=True, exist_ok=True)
+                return p
+        except Exception:
+            pass
+    return DEFAULT_DOWNLOAD_DIR
+
+
+DOWNLOAD_DIR = _load_download_dir()
+
+
+def _set_download_dir(raw: str) -> Path:
+    global DOWNLOAD_DIR
+    raw = (raw or "").strip().strip('"')
+    if not raw:
+        raise ValueError("Пустой путь")
+    p = Path(os.path.expandvars(os.path.expanduser(raw)))
+    if not p.is_absolute():
+        raise ValueError("Нужен абсолютный путь, например D:\\Music\\VK Saver")
+    p.mkdir(parents=True, exist_ok=True)
+    if not p.is_dir():
+        raise ValueError("Это не папка")
+    probe = p / ".vkms_write_test"
+    probe.write_text("ok", encoding="utf-8")
+    probe.unlink(missing_ok=True)
+    DOWNLOAD_DIR = p
+    st = _read_settings()
+    st["download_dir"] = str(p)
+    _write_settings(st)
+    return p
+
+
+def _pick_folder_native(initial: str = "") -> str:
+    """Open the native Windows folder dialog (PowerShell/WinForms); return the chosen path."""
+    script = r"""
+Add-Type -AssemblyName System.Windows.Forms
+$owner = New-Object System.Windows.Forms.Form
+$owner.TopMost = $true
+$owner.StartPosition = 'CenterScreen'
+$owner.WindowState = 'Minimized'
+$owner.ShowInTaskbar = $false
+$owner.Show()
+$d = New-Object System.Windows.Forms.FolderBrowserDialog
+$d.Description = 'Куда скачивать музыку'
+$d.ShowNewFolderButton = $true
+try { if ($env:VKMS_INITIAL) { $d.SelectedPath = $env:VKMS_INITIAL } } catch {}
+$res = $d.ShowDialog($owner)
+if ($res -eq [System.Windows.Forms.DialogResult]::OK) {
+    [IO.File]::WriteAllText($env:VKMS_OUT, $d.SelectedPath, (New-Object System.Text.UTF8Encoding($false)))
+}
+$owner.Close()
+"""
+    out = Path(tempfile.gettempdir()) / ("vkms_pick_%s_%s.txt" % (os.getpid(), int(time.time() * 1000)))
+    env = os.environ.copy()
+    env["VKMS_INITIAL"] = initial or ""
+    env["VKMS_OUT"] = str(out)
+    try:
+        proc = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-Command", script],
+            capture_output=True, timeout=300, env=env,
+        )
+        picked = out.read_text(encoding="utf-8").strip() if out.exists() else ""
+        err = (proc.stderr or b"").decode("utf-8", "replace").strip()
+        if proc.returncode != 0 and not picked:
+            raise RuntimeError("Окно выбора папки не открылось: " + (err[:160] or "ошибка PowerShell"))
+        return picked
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("Окно выбора папки висит слишком долго — закрой его и попробуй снова.")
+    finally:
+        try:
+            out.unlink(missing_ok=True)
+        except Exception:
+            pass
+
+
 
 # ----------------------------------------------------------------------------
 # State
@@ -133,14 +239,17 @@ def _fetch_to_file(song, dest: Path) -> None:
 
 
 def download_song(song) -> dict:
-    DOWNLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    folder = str(song.get("folder") or "").strip()
+    dest_dir = DOWNLOAD_DIR / safe_filename(folder) if folder else DOWNLOAD_DIR
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    where = dest_dir.name if folder else ""
     title = (song.get("title") or "").strip()
     artist = (song.get("artist") or "").strip()
     base = safe_filename(f"{artist} - {title}" if artist else title)
-    final = DOWNLOAD_DIR / (base + ".mp3")
+    final = dest_dir / (base + ".mp3")
     if final.exists() and final.stat().st_size > 1024:
-        return {"status": "exists", "file": final.name, "title": title, "artist": artist}
-    tmp = DOWNLOAD_DIR / ("." + base + ".part.mp3")
+        return {"status": "exists", "file": final.name, "folder": where, "title": title, "artist": artist}
+    tmp = dest_dir / ("." + base + ".part.mp3")
     try:
         if not song.get("url"):
             fresh = vk_web.by_ids([song.get("id", "")])
@@ -161,13 +270,13 @@ def download_song(song) -> dict:
         if final.exists():
             final.unlink()
         os.replace(tmp, final)
-        return {"status": "done", "file": final.name, "title": title, "artist": artist}
+        return {"status": "done", "file": final.name, "folder": where, "title": title, "artist": artist}
     except Exception as exc:  # noqa: BLE001
         try:
             tmp.unlink(missing_ok=True)
         except Exception:
             pass
-        return {"status": "error", "title": title, "artist": artist, "error": str(exc)[:300]}
+        return {"status": "error", "file": "", "folder": where, "title": title, "artist": artist, "error": str(exc)[:300]}
 
 
 def _worker() -> None:
@@ -209,6 +318,13 @@ def favicon():
     return ("", 404)
 
 
+@app.get("/fonts/<path:filename>")
+def fonts(filename):
+    resp = send_from_directory(APP_DIR / "assets" / "fonts", filename)
+    resp.headers["Cache-Control"] = "public, max-age=2592000"
+    return resp
+
+
 @app.get("/api/state")
 def api_state():
     with UPDATE_LOCK:
@@ -221,6 +337,7 @@ def api_state():
             "version": APP_VERSION,
             "update": upd,
             "downloadDir": str(DOWNLOAD_DIR),
+            "defaultDownloadDir": str(DEFAULT_DOWNLOAD_DIR),
             "downloads": DL_STATE,
         }
     )
@@ -247,6 +364,31 @@ def api_web_cookie():
     data = request.get_json(silent=True) or {}
     res = vk_login.import_cookie_header(str(data.get("cookie") or ""))
     return jsonify(res)
+
+
+@app.post("/api/settings/download_dir")
+def api_settings_download_dir():
+    data = request.get_json(silent=True) or {}
+    try:
+        p = _set_download_dir(str(data.get("path") or ""))
+        return jsonify({"ok": True, "downloadDir": str(p)})
+    except Exception as exc:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(exc)[:220]})
+
+
+@app.post("/api/settings/pick_folder")
+def api_settings_pick_folder():
+    try:
+        picked = _pick_folder_native(str(DOWNLOAD_DIR))
+    except Exception as exc:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(exc)[:220]})
+    if not picked:
+        return jsonify({"ok": False, "cancelled": True, "error": "Выбор папки отменён"})
+    try:
+        p = _set_download_dir(picked)
+        return jsonify({"ok": True, "downloadDir": str(p)})
+    except Exception as exc:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(exc)[:220]})
 
 
 @app.post("/api/search")
@@ -326,11 +468,19 @@ def api_search():
         app.logger.exception("search failed")
         return jsonify({"ok": False, "error": f"VK: {exc}"})
 
+    if kind == "playlist":
+        title = title or "Плейлист"
+        playlist_folder = (safe_filename(title) or "Плейлист")[:70].strip(" .") or "Плейлист"
+    else:
+        playlist_folder = ""
+
     tracks = []
     with TRACKS_LOCK:
         TRACKS.clear()
         for song in songs:
             sid = song["id"]
+            if playlist_folder:
+                song = {**song, "folder": playlist_folder}
             TRACKS[sid] = song
             tracks.append(
                 {
@@ -338,11 +488,12 @@ def api_search():
                     "title": song["title"],
                     "artist": song["artist"],
                     "duration": int(song.get("duration") or 0),
+                    "folder": playlist_folder,
                 }
             )
     if not tracks:
-        return jsonify({"ok": True, "kind": kind, "title": title, "tracks": [], "notice": "Ничего не найдено."})
-    return jsonify({"ok": True, "kind": kind, "title": title, "tracks": tracks})
+        return jsonify({"ok": True, "kind": kind, "title": title, "tracks": [], "folder": playlist_folder, "notice": "Ничего не найдено."})
+    return jsonify({"ok": True, "kind": kind, "title": title, "tracks": tracks, "folder": playlist_folder})
 
 
 @app.post("/api/download")

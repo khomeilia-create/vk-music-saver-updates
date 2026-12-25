@@ -1,11 +1,11 @@
 {
-  "version": "1.0.2",
-  "notes": "Автообновление через GitHub API (свежие версии без задержки CDN)",
-  "published": "2026-12-25 15:01:08",
+  "version": "1.1.0",
+  "notes": "Выбор папки загрузок, плейлисты в отдельные папки, обновлённый интерфейс (Onest, шрифты, стекло), автообновление",
+  "published": "2026-12-25 15:10:08",
   "files": {
     "app.py": {
-      "sha256": "de22ef2df04993fada7a02dca2bd5f8c529682b4a4482a16b3c4c54ce25a0fd4",
-      "size": 21822
+      "sha256": "869f148e5fb227b8b72ae508214850b9455b9e5c2cbe94f3ec8301f618c5cf76",
+      "size": 27713
     },
     "vk_web.py": {
       "sha256": "28825d550938a5fee8cd685f9e79656187ae679297db5a93e372348703e9a2e9",
@@ -16,16 +16,32 @@
       "size": 6552
     },
     "vk_update.py": {
-      "sha256": "4de04815d25a868c8774f2f561a06ecc30284f0624d42f77f79ddf55e93b79ad",
-      "size": 6120
+      "sha256": "8257e1925941f382b6ea1c13df4c726d8dc651c1a90a504bef8730d8161b0e6c",
+      "size": 6279
     },
     "ui.html": {
-      "sha256": "8f0aafcc707839eca05a35329d757f93a447c73f80a8cd47f53c78f9b975b444",
-      "size": 41512
+      "sha256": "45c869af958bdaf633e5eda502a9fca02e0057cf60881a2fe05b4a11fcbe4723",
+      "size": 57553
     },
     "assets/icon.ico": {
       "sha256": "2e8fa21d8f6c16ee64b763709bf25f5d36125799c77a2d66cf3958064cd5f61b",
       "size": 31908
+    },
+    "assets/fonts/onest-cyrillic.woff2": {
+      "sha256": "68e5e01d6265bd68967746d4f5a9d18d0e6cbb5d15583c7082d6384ab1229b27",
+      "size": 15860
+    },
+    "assets/fonts/onest-latin.woff2": {
+      "sha256": "052df74533250c2e0ca0c4bdd32de594e107d99c1648e63820ef9c6142067828",
+      "size": 33760
+    },
+    "assets/fonts/jbmono-cyrillic.woff2": {
+      "sha256": "e17cfd15fb96909d64095015f958207063a0c07191da3512df7d560a781aebdf",
+      "size": 8872
+    },
+    "assets/fonts/jbmono-latin.woff2": {
+      "sha256": "83c005d49d8a6a50474c73a5a36ac0468076e9c4a29da7bdb14995d80560a5be",
+      "size": 31432
     }
   }
 }
