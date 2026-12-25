@@ -1,7 +1,7 @@
 {
-  "version": "1.0.0",
-  "notes": "Первый выпуск с автообновлением",
-  "published": "2026-12-25 14:58:22",
+  "version": "1.0.1",
+  "notes": "Заголовок вкладки; проверка автообновления",
+  "published": "2026-12-25 14:58:58",
   "files": {
     "app.py": {
       "sha256": "de22ef2df04993fada7a02dca2bd5f8c529682b4a4482a16b3c4c54ce25a0fd4",
@@ -20,8 +20,8 @@
       "size": 4771
     },
     "ui.html": {
-      "sha256": "a15be4f0e6983b6b8819a09a80a447dcf2918d17db7f63402e23898ae61add48",
-      "size": 41487
+      "sha256": "8f0aafcc707839eca05a35329d757f93a447c73f80a8cd47f53c78f9b975b444",
+      "size": 41512
     },
     "assets/icon.ico": {
       "sha256": "2e8fa21d8f6c16ee64b763709bf25f5d36125799c77a2d66cf3958064cd5f61b",
