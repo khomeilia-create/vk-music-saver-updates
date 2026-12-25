@@ -1,11 +1,11 @@
 {
-  "version": "1.1.1",
-  "notes": "Надёжное автообновление: архив ветки GitHub (без лимитов API и задержек CDN)",
-  "published": "2026-12-25 15:13:09",
+  "version": "1.1.2",
+  "notes": "Исправлены хэши обновления (нормализация переводов строк) — автообновление теперь сходится",
+  "published": "2026-12-25 15:13:23",
   "files": {
     "app.py": {
-      "sha256": "869f148e5fb227b8b72ae508214850b9455b9e5c2cbe94f3ec8301f618c5cf76",
-      "size": 27713
+      "sha256": "b91067d8a52cd78d1cdae84364249bba5a2036d69a2f67ef206422decd6259fa",
+      "size": 26995
     },
     "vk_web.py": {
       "sha256": "28825d550938a5fee8cd685f9e79656187ae679297db5a93e372348703e9a2e9",
@@ -20,12 +20,12 @@
       "size": 9077
     },
     "ui.html": {
-      "sha256": "45c869af958bdaf633e5eda502a9fca02e0057cf60881a2fe05b4a11fcbe4723",
-      "size": 57553
+      "sha256": "f9fa13728fe0c714c78e18c6087c4c8dc3970029a881b3b149924e44dfdecdfc",
+      "size": 56625
     },
     "assets/icon.ico": {
-      "sha256": "2e8fa21d8f6c16ee64b763709bf25f5d36125799c77a2d66cf3958064cd5f61b",
-      "size": 31908
+      "sha256": "46ec6b80dc01c77b917f80efcdfd3cb33ce7e97c34917f0485ec3c729489bcf0",
+      "size": 31900
     },
     "assets/fonts/onest-cyrillic.woff2": {
       "sha256": "68e5e01d6265bd68967746d4f5a9d18d0e6cbb5d15583c7082d6384ab1229b27",
@@ -40,8 +40,8 @@
       "size": 8872
     },
     "assets/fonts/jbmono-latin.woff2": {
-      "sha256": "83c005d49d8a6a50474c73a5a36ac0468076e9c4a29da7bdb14995d80560a5be",
-      "size": 31432
+      "sha256": "e907e506477ff5ba6d1b295483e3ef490c6513525b501bd6b573bf49f3e91109",
+      "size": 31431
     }
   }
 }
